@@ -74,7 +74,7 @@ const unsigned long START_DELAY_MS = 3000; // time to re-upload after a reset
 
 const int MIN_SPEED = 1;    // pixels per update just above threshold
 const int MAX_SPEED = 12;   // pixels per update at strong contraction
-const int SPEED_DIV = 20;   // every 20 counts above "on" adds 1 pixel
+const int SPEED_DIV = 15;   // every 15 counts above "on" adds 1 pixel
 
 // ===================== state =====================
 unsigned long lastUpdate = 0;
@@ -116,9 +116,20 @@ int speedFor(int value, int onLevel) {
 }
 
 // One axis from an antagonist pair. Positive = "pos" muscle direction.
-// If both or neither muscle is active, the cursor does not move on this axis.
+// If both are active, the stronger one wins when it is at least twice as strong,
+// measured as (value / its own "on" level). Otherwise the cursor stops.
 int axisMove(int vPos, bool posActive, Threshold tPos,
              int vNeg, bool negActive, Threshold tNeg) {
+  if (posActive && negActive) {
+    // vPos / tPos.on compared with vNeg / tNeg.on, multiplied out to avoid division
+    long pos = (long)vPos * tNeg.on;
+    long neg = (long)vNeg * tPos.on;
+    if (pos >= 2 * neg) {
+      negActive = false;
+    } else if (neg >= 2 * pos) {
+      posActive = false;
+    }
+  }
   if (posActive && !negActive) {
     return speedFor(vPos, tPos.on);
   }
