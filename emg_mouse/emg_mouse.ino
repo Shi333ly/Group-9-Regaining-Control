@@ -27,9 +27,9 @@
 
 // ===================== 1. What to run =====================
 // 1 = click only with Ch1           (Demo 1)
-// 2 = up / down with Ch2 and Ch3    (Demo 2)
+// 2 = left / right with Ch1 and Ch4 (Demo 2)
 // 3 = full 5 degrees of freedom     (Demo 3)
-#define DEMO 1
+#define DEMO 2
 
 // How to click in DEMO 3
 #define CLICK_COCONTRACT 0   // squeeze: Ch1 and Ch4 high together
@@ -55,10 +55,10 @@ struct Threshold {
   int off;
 };
 
-Threshold thrFlex    = {30, 15};    // measured 17 Dec: rest 2-8, contraction peaks 43-59
+Threshold thrFlex    = {30, 15};    // measured 17 Dec: rest 1-6, contraction peaks 43-59
 Threshold thrBiceps  = {120, 80};
 Threshold thrTriceps = {120, 80};
-Threshold thrExt     = {120, 80};
+Threshold thrExt     = {60, 35};    // measured 17 Dec on Ch4 (A3): rest 8-21, contraction peaks 169-201
 Threshold thrCh5     = {120, 80};
 
 // Co-contraction click: both forearm channels above these levels,
@@ -215,12 +215,12 @@ void loop() {
   singleChannelClick(vFlex, thrFlex);
 
 #elif DEMO == 2
-  // ---- Demo 2: up / down ----
-  updateActive(vBiceps, thrBiceps, actBiceps);
-  updateActive(vTriceps, thrTriceps, actTriceps);
-  int up = axisMove(vBiceps, actBiceps, thrBiceps, vTriceps, actTriceps, thrTriceps);
-  if (up != 0) {
-    Mouse.move(0, -up, 0);                       // screen y grows downwards
+  // ---- Demo 2: left / right with the two forearm channels ----
+  updateActive(vFlex, thrFlex, actFlex);
+  updateActive(vExt, thrExt, actExt);
+  int right = axisMove(vExt, actExt, thrExt, vFlex, actFlex, thrFlex);
+  if (right != 0) {
+    Mouse.move(right, 0, 0);                     // extensors = right, flexors = left
   }
 
 #else
