@@ -55,7 +55,7 @@ struct Threshold {
   int off;
 };
 
-Threshold thrFlex    = {30, 15};    // measured 17 Dec: rest 1-6, contraction peaks 43-59
+Threshold thrFlex    = {35, 15};    // measured 17 Dec, second circuit: rest 4-15, fist peaks 42-100, 31 during wrist extension
 Threshold thrBiceps  = {120, 80};
 Threshold thrTriceps = {120, 80};
 Threshold thrExt     = {60, 35};    // measured 17 Dec on Ch4 (A3): rest 8-21, contraction peaks 169-201
