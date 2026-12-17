@@ -36,7 +36,7 @@
 #define CLICK_COCONTRACT 0   // squeeze: Ch1 and Ch4 high together
 #define CLICK_CH5        1   // separate channel on the deltoid
 #define CLICK_UPPER      2   // tense the whole arm: Ch2 (biceps) and Ch3 (triceps) high together
-#define CLICK_MODE CLICK_UPPER
+#define CLICK_MODE CLICK_CH5
 
 // 1 = print channel values for the Serial Plotter while running
 #define DEBUG 0
@@ -57,11 +57,19 @@ struct Threshold {
   int off;
 };
 
+// Remembers the direction of one axis and when that movement started.
+struct Ramp {
+  int dir;
+  unsigned long since;
+};
+Ramp rampX = {0, 0};
+Ramp rampY = {0, 0};
+
 Threshold thrFlex    = {40, 25};    // measured 17 Dec, four-muscle test: rest 0-7, fist 47-146; often 28-38 during other actions
-Threshold thrBiceps  = {35, 18};    // rest 5-16, pull up 82-250, 27 or less during the other three actions
+Threshold thrBiceps  = {45, 20};    // rest 1-16, pull up 68-250, 27 or less during the other three actions; raised from 35 after trying it
 Threshold thrTriceps = {40, 22};    // rest 2-8, push down 111-149, 25 or less during the other three actions
-Threshold thrExt     = {42, 25};    // rest 0-12, wrist extension 79-87, up to 59 while pulling up
-Threshold thrCh5     = {120, 80};
+Threshold thrExt     = {38, 22};    // rest 0-5, wrist extension 64-87, usually below 39 during other actions
+Threshold thrCh5     = {80, 25};    // deltoid: rest 2-31, lateral raise 114-140, up to 55 during other actions
 
 // Co-contraction click: both channels above this level, starting within
 // CC_WINDOW_MS of each other. Higher than the "on" levels above.
@@ -70,13 +78,20 @@ const unsigned long CC_WINDOW_MS = 300;
 
 // ===================== 4. Timing and speed =====================
 const unsigned long PERIOD_MS      = 10;   // read channels every 10 ms
-const unsigned long REFRACTORY_MS  = 400;  // no second click within this time
+const unsigned long REFRACTORY_MS  = 600;  // no second click within this time
+const unsigned long CLICK_FREEZE_MS = 500; // cursor stays still this long after a click
 const unsigned long START_DELAY_MS = 3000; // time to re-upload after a reset
 
-const int MIN_SPEED = 1;    // pixels per update just above threshold
-const int MAX_SPEED = 12;   // pixels per update at strong contraction
-const int MAX_SPEED_Y = 6;  // up / down limit: upper-arm signals are much larger
-const int SPEED_DIV = 15;   // every 15 counts above "on" adds 1 pixel
+// Speeds are in pixels per update; 1 pixel per update = 100 pixels per second.
+const int MIN_SPEED   = 2;   // just above threshold
+const int SPEED_DIV   = 20;  // every 20 counts above "on" adds 1 pixel
+const int MAX_SPEED_X = 8;   // left / right limit
+const int MAX_SPEED_Y = 6;   // up / down limit (the screen is less tall than wide)
+
+// Acceleration: slow at first for small corrections, faster while the muscle is held.
+const unsigned long RAMP_DELAY_MS = 300;  // normal speed for this long
+const unsigned long RAMP_TIME_MS  = 900;  // then rises to full speed over this time
+const int RAMP_MAX_PERCENT = 350;         // full speed = 350 % of normal speed
 
 // ===================== state =====================
 unsigned long lastUpdate = 0;
@@ -110,11 +125,7 @@ int speedFor(int value, int onLevel) {
   if (excess < 0) {
     excess = 0;
   }
-  int s = MIN_SPEED + excess / SPEED_DIV;
-  if (s > MAX_SPEED) {
-    s = MAX_SPEED;
-  }
-  return s;
+  return MIN_SPEED + excess / SPEED_DIV;
 }
 
 // One axis from an antagonist pair. Positive = "pos" muscle direction.
@@ -139,6 +150,25 @@ int axisMove(int vPos, bool posActive, Threshold tPos,
     return -speedFor(vNeg, tNeg.on);
   }
   return 0;
+}
+
+// Speeds up a movement that is held in one direction. Stopping or turning starts again slowly.
+int accelerate(int speed, Ramp &r, int maxSpeed) {
+  int dir = (speed > 0) - (speed < 0);
+  if (dir != r.dir) {
+    r.dir = dir;
+    r.since = millis();
+  }
+  unsigned long held = millis() - r.since;
+  long percent = 100;
+  if (held > RAMP_DELAY_MS) {
+    percent += (RAMP_MAX_PERCENT - 100) * (long)(held - RAMP_DELAY_MS) / (long)RAMP_TIME_MS;
+  }
+  if (percent > RAMP_MAX_PERCENT) {
+    percent = RAMP_MAX_PERCENT;
+  }
+  long fast = speed * percent / 100;
+  return constrain(fast, -maxSpeed, maxSpeed);
 }
 
 void doClick() {
@@ -232,6 +262,7 @@ void loop() {
   updateActive(vFlex, thrFlex, actFlex);
   updateActive(vExt, thrExt, actExt);
   int right = axisMove(vExt, actExt, thrExt, vFlex, actFlex, thrFlex);
+  right = accelerate(right, rampX, MAX_SPEED_X);
   if (right != 0) {
     Mouse.move(right, 0, 0);                     // extensors = right, flexors = left
   }
@@ -241,7 +272,7 @@ void loop() {
   updateActive(vBiceps, thrBiceps, actBiceps);
   updateActive(vTriceps, thrTriceps, actTriceps);
   int up = axisMove(vBiceps, actBiceps, thrBiceps, vTriceps, actTriceps, thrTriceps);
-  up = constrain(up, -MAX_SPEED_Y, MAX_SPEED_Y);
+  up = accelerate(up, rampY, MAX_SPEED_Y);
   if (up != 0) {
     Mouse.move(0, -up, 0);                       // screen y grows downwards
   }
@@ -263,14 +294,14 @@ void loop() {
 
   int right = axisMove(vExt, actExt, thrExt, vFlex, actFlex, thrFlex);
   int up    = axisMove(vBiceps, actBiceps, thrBiceps, vTriceps, actTriceps, thrTriceps);
-  up = constrain(up, -MAX_SPEED_Y, MAX_SPEED_Y);
 
-#if CLICK_MODE != CLICK_CH5
-  if (clickLatched || (aHigh && bHigh)) {
-    right = 0;                                   // no drift while clicking
+  // The cursor stays still while clicking, so a click does not drag it off the target.
+  if (clickLatched || (aHigh && bHigh) || millis() - lastClick < CLICK_FREEZE_MS) {
+    right = 0;
     up = 0;
   }
-#endif
+  right = accelerate(right, rampX, MAX_SPEED_X);
+  up    = accelerate(up, rampY, MAX_SPEED_Y);
 
   if (right != 0 || up != 0) {
     Mouse.move(right, -up, 0);
