@@ -35,8 +35,9 @@ D2 is the safety switch: the mouse is only controlled while D2 is connected to G
 - Speed grows with how far the envelope is above `on`, and with how long the
   movement is held (slow for 0.3 s, then up to 2.7 times faster over 0.9 s).
 - A lateral raise above 80 counts gives one click; the next click needs the
-  shoulder to relax below 25 and at least 600 ms. The cursor stays still for
-  500 ms after a click.
+  shoulder to relax below 25 and at least 600 ms. The cursor stays still until
+  the shoulder relaxes, and for at least 500 ms after a click, so the arm
+  muscles that tense during a lateral raise do not move it.
 
 ## Versions
 

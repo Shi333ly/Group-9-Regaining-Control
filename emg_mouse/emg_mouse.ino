@@ -81,7 +81,7 @@ const unsigned long CC_WINDOW_MS = 300;
 // ===================== 4. Timing and speed =====================
 const unsigned long PERIOD_MS      = 10;   // read channels every 10 ms
 const unsigned long REFRACTORY_MS  = 600;  // no second click within this time
-const unsigned long CLICK_FREEZE_MS = 500; // cursor stays still this long after a click
+const unsigned long CLICK_FREEZE_MS = 500; // cursor stays still at least this long after a click
 const unsigned long START_DELAY_MS = 3000; // time to re-upload after a reset
 
 // Speeds are in pixels per update; 1 pixel per update = 100 pixels per second.
@@ -297,9 +297,9 @@ void loop() {
   int right = axisMove(vExt, actExt, thrExt, vFlex, actFlex, thrFlex);
   int up    = axisMove(vBiceps, actBiceps, thrBiceps, vTriceps, actTriceps, thrTriceps);
 
-  // The cursor stays still while squeezing for a click and for a short time after it,
-  // so a click does not drag it off the target.
-  if ((aHigh && bHigh) || millis() - lastClick < CLICK_FREEZE_MS) {
+  // The cursor stays still while the click muscle is still raised and for a short time
+  // after the click, so the crosstalk of a lateral raise does not drag it off the target.
+  if (clickLatched || (aHigh && bHigh) || millis() - lastClick < CLICK_FREEZE_MS) {
     right = 0;
     up = 0;
   }
