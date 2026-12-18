@@ -21,7 +21,7 @@
   A0..A4. Arduino GND must be connected to the circuit GND.
 */
 
-const int USED_CH = 4;                        // channels wired so far (1-5)
+const int USED_CH = 5;                        // channels wired (1-5)
 const int CH_PIN[5] = {A0, A1, A2, A3, A4};
 const char *CH_NAME[5] = {"Ch1_flexor", "Ch2_biceps", "Ch3_triceps",
                           "Ch4_extensor", "Ch5_deltoid"};

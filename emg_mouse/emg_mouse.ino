@@ -49,7 +49,7 @@ const int PIN_TRICEPS = A2;
 const int PIN_EXT     = A3;
 const int PIN_CH5     = A4;
 
-// ===================== 3. Thresholds (replace with measured values) =====================
+// ===================== 3. Thresholds (measured, see the commit messages) =====================
 // on  = level where the action starts
 // off = level where it stops (lower than on, "hysteresis", stops flicker)
 struct Threshold {
@@ -65,6 +65,8 @@ struct Ramp {
 Ramp rampX = {0, 0};
 Ramp rampY = {0, 0};
 
+// Demo 1 was assessed with v1.1 (thrFlex 30, 15) and Demo 2 with v1.4 (thrFlex 35, 15;
+// thrExt 60, 35), on the circuits and electrode sites of that day.
 Threshold thrFlex    = {40, 25};    // measured 17 Dec, four-muscle test: rest 0-7, fist 47-146; often 28-38 during other actions
 Threshold thrBiceps  = {45, 20};    // rest 1-16, pull up 68-250, 27 or less during the other three actions; raised from 35 after trying it
 Threshold thrTriceps = {40, 22};    // rest 2-8, push down 111-149, 25 or less during the other three actions
@@ -85,13 +87,13 @@ const unsigned long START_DELAY_MS = 3000; // time to re-upload after a reset
 // Speeds are in pixels per update; 1 pixel per update = 100 pixels per second.
 const int MIN_SPEED   = 2;   // just above threshold
 const int SPEED_DIV   = 20;  // every 20 counts above "on" adds 1 pixel
-const int MAX_SPEED_X = 8;   // left / right limit
-const int MAX_SPEED_Y = 6;   // up / down limit (the screen is less tall than wide)
+const int MAX_SPEED_X = 6;   // left / right limit
+const int MAX_SPEED_Y = 5;   // up / down limit (the screen is less tall than wide)
 
 // Acceleration: slow at first for small corrections, faster while the muscle is held.
 const unsigned long RAMP_DELAY_MS = 300;  // normal speed for this long
 const unsigned long RAMP_TIME_MS  = 900;  // then rises to full speed over this time
-const int RAMP_MAX_PERCENT = 350;         // full speed = 350 % of normal speed
+const int RAMP_MAX_PERCENT = 270;         // full speed = 270 % of normal speed
 
 // ===================== state =====================
 unsigned long lastUpdate = 0;
@@ -295,8 +297,9 @@ void loop() {
   int right = axisMove(vExt, actExt, thrExt, vFlex, actFlex, thrFlex);
   int up    = axisMove(vBiceps, actBiceps, thrBiceps, vTriceps, actTriceps, thrTriceps);
 
-  // The cursor stays still while clicking, so a click does not drag it off the target.
-  if (clickLatched || (aHigh && bHigh) || millis() - lastClick < CLICK_FREEZE_MS) {
+  // The cursor stays still while squeezing for a click and for a short time after it,
+  // so a click does not drag it off the target.
+  if ((aHigh && bHigh) || millis() - lastClick < CLICK_FREEZE_MS) {
     right = 0;
     up = 0;
   }
